@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:fragment="shell(page, title)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title + ' — Налоговый учёт'}">Налоговый учёт</title>
+    <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:if="${page != 'dashboard'}" th:href="@{/webjars/datatables.net-bs5/1.13.8/css/dataTables.bootstrap5.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
+</head>
+<body th:attr="data-page=${page}">
+<div class="app-layout">
+    <aside class="sidebar">
+        <a class="brand" th:href="@{/dashboard.html}" href="/dashboard.html"><span class="brand-mark">НУ</span><span>Налоговый учёт</span></a>
+        <nav aria-label="Разделы">
+            <a th:href="@{/dashboard.html}" th:classappend="${page == 'dashboard' ? 'active' : ''}">Главная</a>
+            <a th:href="@{/registry.html}" th:classappend="${page == 'registry' ? 'active' : ''}">Реестр</a>
+            <a th:href="@{/calculation.html}" th:classappend="${page == 'calculation' ? 'active' : ''}">Начисления</a>
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin.html}" th:classappend="${page == 'admin' ? 'active' : ''}">Администрирование</a>
+        </nav>
+        <div class="sidebar-bottom">
+            <span sec:authentication="name"></span>
+            <small><span sec:authorize="hasRole('ADMIN')" data-role="ADMIN">Администратор</span><span sec:authorize="hasRole('INSPECTOR')" data-role="INSPECTOR">Инспектор</span><span sec:authorize="hasRole('CALCULATOR')" data-role="CALCULATOR">Расчётчик</span></small>
+            <button class="btn btn-outline-light" id="logout" type="button">Выйти</button>
+        </div>
+    </aside>
+    <main class="workspace">
+        <header class="workspace-header"><h1 th:text="${title}">Налоговый учёт</h1><span id="connection" class="muted" aria-live="polite"></span></header>
+        <p id="status" class="alert alert-danger" role="alert" hidden></p>
+        <section th:if="${page == 'dashboard'}" aria-labelledby="summary-heading">
+            <h2 class="h5" id="summary-heading">Сводка по всем годам</h2>
+            <p id="dashboard-status" class="text-secondary" role="status">Загрузка сводки…</p>
+            <dl class="dashboard-grid summary-grid" id="dashboard-summary" hidden>
+                <div class="card summary-card"><dt>Налогоплательщики</dt><dd data-metric="taxpayerCount"></dd></div>
+                <div class="card summary-card"><dt>Объекты</dt><dd data-metric="objectCount"></dd></div>
+                <div class="card summary-card"><dt>Льготы</dt><dd data-metric="benefitCount"></dd></div>
+                <div class="card summary-card"><dt>Начисления</dt><dd data-metric="chargeCount"></dd></div>
+                <div class="card summary-card"><dt>Сумма начислений, ₽</dt><dd data-metric="totalAmount"></dd></div>
+            </dl>
+        </section>
+        <div th:if="${page == 'dashboard'}" class="dashboard-grid">
+            <a th:href="@{/registry.html}" class="card dashboard-card"><h2 class="h5">Реестр</h2><p class="text-secondary">Налогоплательщики, объекты налогообложения и льготы.</p><span class="text-primary mt-auto">Открыть раздел</span></a>
+            <a th:href="@{/calculation.html}" class="card dashboard-card"><h2 class="h5">Начисления</h2><p class="text-secondary">Налоговые ставки и расчёт начислений.</p><span class="text-primary mt-auto">Открыть раздел</span></a>
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin.html}" class="card dashboard-card"><h2 class="h5">Администрирование</h2><p class="text-secondary">Учётные записи и справочники.</p><span class="text-primary mt-auto">Открыть раздел</span></a>
+        </div>
+        <div th:unless="${page == 'dashboard'}" id="content">
+            <nav class="nav nav-pills gap-2 mb-3" aria-label="Таблицы раздела" th:switch="${page}">
+                <th:block th:case="'registry'">
+                    <button class="nav-link" type="button" data-key="taxpayers">Налогоплательщики</button>
+                    <button class="nav-link" type="button" data-key="objects">Объекты</button>
+                    <button class="nav-link" type="button" data-key="benefits">Льготы</button>
+                </th:block>
+                <th:block th:case="'calculation'">
+                    <button class="nav-link" type="button" data-key="charges">Начисления</button>
+                    <button sec:authorize="hasAnyRole('ADMIN','CALCULATOR')" class="nav-link" type="button" data-key="tax-rates">Налоговые ставки</button>
+                </th:block>
+                <th:block th:case="'admin'">
+                    <button class="nav-link" type="button" data-key="users">Пользователи</button>
+                    <button class="nav-link" type="button" data-key="object-types">Типы объектов</button>
+                    <button class="nav-link" type="button" data-key="tax-types">Виды налогов</button>
+                    <button class="nav-link" type="button" data-key="benefit-types">Типы льгот</button>
+                </th:block>
+            </nav>
+            <form th:if="${page == 'calculation'}" sec:authorize="hasRole('CALCULATOR')" id="generation-form" class="card p-3 mb-3" hidden>
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <div class="year-field"><label for="generation-year" class="form-label">Расчётный год</label><input id="generation-year" class="form-control" type="number" min="1900" max="9999" required></div>
+                    <button class="btn btn-primary" type="submit" value="generate">Сформировать начисления</button>
+                    <button class="btn btn-outline-secondary" type="submit" value="recalculate">Пересчитать начисления</button>
+                </div>
+            </form>
+            <section class="card p-3 p-md-4" id="data-panel" aria-live="polite"></section>
+        </div>
+    </main>
+</div>
+<div class="modal fade" id="editor" tabindex="-1" aria-labelledby="editor-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="editor-form">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="editor-title"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+            <div class="modal-body"><div id="editor-fields" class="fields"></div><p id="editor-status" class="alert alert-danger mt-3" role="alert" hidden></p></div>
+            <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Отмена</button><button class="btn btn-primary" type="submit">Сохранить</button></div>
+        </form>
+    </div>
+</div>
+<script src="/webjars/jquery/3.7.1/jquery.min.js" th:src="@{/webjars/jquery/3.7.1/jquery.min.js}" defer></script>
+<script src="/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js" th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}" defer></script>
+<script th:if="${page != 'dashboard'}" th:src="@{/webjars/datatables.net/1.13.8/js/jquery.dataTables.min.js}" defer></script>
+<script th:if="${page != 'dashboard'}" th:src="@{/webjars/datatables.net-bs5/1.13.8/js/dataTables.bootstrap5.min.js}" defer></script>
+<script src="/js/api.js" th:src="@{/js/api.js}" defer></script>
+<script src="/js/app.js" th:src="@{/js/app.js}" defer></script>
+</body>
+</html>
